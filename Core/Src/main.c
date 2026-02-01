@@ -19,11 +19,14 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "adc.h"
+#include "dma.h"
+#include "tim.h"
+#include "usart.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include <stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -55,7 +58,18 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+uint16_t test;
+volatile uint8_t adc_flag = 0;
+void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc0)
+{
+  if (hadc0 == &hadc)
+  {
+    HAL_TIM_Base_Stop(&htim2);  // 停止触发，冻结采样
+    HAL_ADC_Stop_DMA(&hadc);    // 停止 DMA，防止覆盖
+    adc_flag = 1;
+    HAL_TIM_Base_Start(&htim2); // 允许下一次重新启动时触发
+  }
+}
 /* USER CODE END 0 */
 
 /**
@@ -87,15 +101,34 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_ADC_Init();
+  MX_USART1_UART_Init();
+  MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
-  HAL_ADC_Start(&hadc);
+  static uint16_t adc_buffer[256];
+  HAL_ADC_Start_DMA(&hadc, (uint32_t*)adc_buffer, 256);
+  HAL_TIM_Base_Start(&htim2);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+    if (adc_flag == 1)
+    {
+      adc_flag = 0;
+
+      for (int i = 0; i < 256; i++)
+      {
+        printf("%d\n", adc_buffer[i]);
+        test++;
+      }
+
+      // 重新开始下一帧采样
+      HAL_ADC_Start_DMA(&hadc, (uint32_t*)adc_buffer, 256);
+    }
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -111,6 +144,7 @@ void SystemClock_Config(void)
 {
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
   RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
 
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
@@ -135,6 +169,12 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
 
   if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_0) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART1;
+  PeriphClkInit.Usart1ClockSelection = RCC_USART1CLKSOURCE_PCLK1;
+  if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
   {
     Error_Handler();
   }
