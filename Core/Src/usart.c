@@ -82,6 +82,9 @@ void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)
     GPIO_InitStruct.Alternate = GPIO_AF0_USART1;
     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
+    /* USART1 interrupt Init */
+    HAL_NVIC_SetPriority(USART1_IRQn, 0, 0);
+    HAL_NVIC_EnableIRQ(USART1_IRQn);
   /* USER CODE BEGIN USART1_MspInit 1 */
 
   /* USER CODE END USART1_MspInit 1 */
@@ -105,6 +108,8 @@ void HAL_UART_MspDeInit(UART_HandleTypeDef* uartHandle)
     */
     HAL_GPIO_DeInit(GPIOB, GPIO_PIN_6|GPIO_PIN_7);
 
+    /* USART1 interrupt Deinit */
+    HAL_NVIC_DisableIRQ(USART1_IRQn);
   /* USER CODE BEGIN USART1_MspDeInit 1 */
 
   /* USER CODE END USART1_MspDeInit 1 */
@@ -114,16 +119,60 @@ void HAL_UART_MspDeInit(UART_HandleTypeDef* uartHandle)
 /* USER CODE BEGIN 1 */
 #include <stdio.h>
 
-  int fputc(int ch, FILE *f)
+#define UART_TX_BUF_SIZE 1024
+
+static uint8_t tx_buf[UART_TX_BUF_SIZE];
+static volatile uint16_t tx_head = 0;
+static volatile uint16_t tx_tail = 0;
+static volatile uint8_t tx_busy = 0;
+static uint8_t tx_byte;
+
+static void uart_tx_start_it(void)
+{
+  if (tx_busy) return;
+  if (tx_head == tx_tail) return;
+
+  tx_busy = 1;
+  tx_byte = tx_buf[tx_tail];
+  tx_tail = (tx_tail + 1) % UART_TX_BUF_SIZE;
+  HAL_UART_Transmit_IT(&huart1, &tx_byte, 1);
+}
+
+int fputc(int ch, FILE *f)
+{
+  uint16_t next = (tx_head + 1) % UART_TX_BUF_SIZE;
+
+  // 等待缓冲区有空间（保持 printf 行为，不丢数据）
+  while (next == tx_tail) { }
+
+  __disable_irq();
+  tx_buf[tx_head] = (uint8_t)ch;
+  tx_head = next;
+  __enable_irq();
+
+  uart_tx_start_it();
+  return ch;
+}
+
+void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
+{
+  if (huart->Instance != USART1) return;
+
+  if (tx_head == tx_tail)
   {
-    HAL_UART_Transmit(&huart1, (uint8_t *)&ch, 1, 0xffff);
-    return ch;
+    tx_busy = 0;
+    return;
   }
 
-  int fgetc(FILE *f)
-  {
-    uint8_t ch = 0;
-    HAL_UART_Receive(&huart1, &ch, 1, 0xffff);
-    return ch;
-  }
+  tx_byte = tx_buf[tx_tail];
+  tx_tail = (tx_tail + 1) % UART_TX_BUF_SIZE;
+  HAL_UART_Transmit_IT(huart, &tx_byte, 1);
+}
+
+int fgetc(FILE *f)
+{
+  uint8_t ch = 0;
+  HAL_UART_Receive(&huart1, &ch, 1, 0xffff);
+  return ch;
+}
 /* USER CODE END 1 */

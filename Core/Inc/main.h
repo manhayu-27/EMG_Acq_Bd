@@ -59,7 +59,17 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 
 /* USER CODE BEGIN Private defines */
-
+/* BMI088 传感器 片选引脚 (CS) */
+#define CS1_ACCEL_Pin         GPIO_PIN_2  
+#define CS1_ACCEL_GPIO_Port   GPIOA       
+#define INT1_ACCEL_Pin        GPIO_PIN_5  
+#define INT1_ACCEL_GPIO_Port  GPIOB       
+#define INT1_ACCEL_EXTI_IRQn  EXTI5_IRQn  
+#define INT1_GRYO_Pin         GPIO_PIN_3  
+#define INT1_GRYO_GPIO_Port   GPIOB       
+#define INT1_GRYO_EXTI_IRQn   EXTI3_IRQn  
+#define CS1_GYRO_Pin          GPIO_PIN_3  
+#define CS1_GYRO_GPIO_Port    GPIOA       
 /* USER CODE END Private defines */
 
 #ifdef __cplusplus

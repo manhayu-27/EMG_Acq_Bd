@@ -20,6 +20,7 @@
 #include "main.h"
 #include "adc.h"
 #include "dma.h"
+#include "spi.h"
 #include "tim.h"
 #include "usart.h"
 #include "gpio.h"
@@ -27,6 +28,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
+#include "BMI088driver.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -60,6 +62,7 @@ void SystemClock_Config(void);
 /* USER CODE BEGIN 0 */
 uint16_t test;
 volatile uint8_t adc_flag = 0;
+int erro;
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc0)
 {
   if (hadc0 == &hadc)
@@ -105,10 +108,12 @@ int main(void)
   MX_ADC_Init();
   MX_USART1_UART_Init();
   MX_TIM2_Init();
+  MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
   static uint16_t adc_buffer[256];
   HAL_ADC_Start_DMA(&hadc, (uint32_t*)adc_buffer, 256);
   HAL_TIM_Base_Start(&htim2);
+  erro = BMI088_init();
   /* USER CODE END 2 */
 
   /* Infinite loop */
