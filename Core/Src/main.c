@@ -19,6 +19,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "adc.h"
+#include "can.h"
 #include "dma.h"
 #include "spi.h"
 #include "tim.h"
@@ -28,7 +29,9 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
-#include "BMI088driver.h"
+#include "BMI088driver.h"   
+#include "bsp_delay.h"
+#include "BMI088_angle.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -62,7 +65,11 @@ void SystemClock_Config(void);
 /* USER CODE BEGIN 0 */
 uint16_t test;
 volatile uint8_t adc_flag = 0;
-int erro;
+float gyro[3];
+float accel[3];
+float tmperate;
+int eror;
+BMI088_Angle angle;
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc0)
 {
   if (hadc0 == &hadc)
@@ -109,31 +116,30 @@ int main(void)
   MX_USART1_UART_Init();
   MX_TIM2_Init();
   MX_SPI1_Init();
+  MX_CAN_Init();
+  MX_TIM1_Init();
   /* USER CODE BEGIN 2 */
-  static uint16_t adc_buffer[256];
-  HAL_ADC_Start_DMA(&hadc, (uint32_t*)adc_buffer, 256);
-  HAL_TIM_Base_Start(&htim2);
-  erro = BMI088_init();
+//  static uint16_t adc_buffer[256];
+//  HAL_ADC_Start_DMA(&hadc, (uint32_t*)adc_buffer, 256);
+//  HAL_TIM_Base_Start(&htim2);
+  
+  
+  delay_init();
+  
+  eror = BMI088_init();
+  BMI088_Angle_Init(&angle);
+  HAL_Delay(200);
+  
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    if (adc_flag == 1)
-    {
-      adc_flag = 0;
-
-      for (int i = 0; i < 256; i++)
-      {
-        printf("%d\n", adc_buffer[i]);
-        test++;
-      }
-
-      // 重新开始下一帧采样
-      HAL_ADC_Start_DMA(&hadc, (uint32_t*)adc_buffer, 256);
-    }
-
+      test++;
+      BMI088_read(gyro, accel, &tmperate);
+      BMI088_Angle_Update(&angle);
+      printf("%f,%f,%f,%f,%f,%f\n", angle.roll * 180 / 3.1415926, angle.pitch * 180 / 3.1415926, angle.yaw * 180 / 3.1415926, gyro[0], gyro[1], gyro[2]);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
